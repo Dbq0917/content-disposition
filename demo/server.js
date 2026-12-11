@@ -17,7 +17,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === 'GET' && url.pathname === '/download') {
+    if (
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      url.pathname === '/download'
+    ) {
       const filename = url.searchParams.get('filename') || 'download.txt';
       const options = getCreateOptions(Object.fromEntries(url.searchParams));
       const disposition = create(filename, options);
@@ -28,12 +31,7 @@ const server = http.createServer(async (req, res) => {
         `header: ${disposition}`,
       ].join('\n');
 
-      res.writeHead(200, {
-        'Content-Disposition': disposition,
-        'Content-Length': Buffer.byteLength(body),
-        'Content-Type': 'text/plain; charset=utf-8',
-      });
-      res.end(body);
+      sendDownload(req, res, disposition, body);
       return;
     }
 
@@ -75,6 +73,75 @@ function send(res, statusCode, body, contentType) {
     'Content-Type': contentType,
   });
   res.end(body);
+}
+
+function sendDownload(req, res, disposition, body) {
+  const content = Buffer.from(body);
+  const range = parseRange(req.headers.range, content.length);
+  const headers = {
+    'Content-Disposition': disposition,
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Accept-Ranges': 'bytes',
+  };
+
+  if (range === undefined) {
+    res.writeHead(200, {
+      ...headers,
+      'Content-Length': content.length,
+    });
+    res.end(req.method === 'HEAD' ? undefined : content);
+    return;
+  }
+
+  if (range === null) {
+    res.writeHead(416, {
+      ...headers,
+      'Content-Range': `bytes */${content.length}`,
+      'Content-Length': 0,
+    });
+    res.end();
+    return;
+  }
+
+  const partial = content.subarray(range.start, range.end + 1);
+  res.writeHead(206, {
+    ...headers,
+    'Content-Length': partial.length,
+    'Content-Range': `bytes ${range.start}-${range.end}/${content.length}`,
+  });
+  res.end(req.method === 'HEAD' ? undefined : partial);
+}
+
+function parseRange(header, size) {
+  if (!header) return undefined;
+
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match || (match[1] === '' && match[2] === '')) return null;
+
+  let start;
+  let end;
+
+  if (match[1] === '') {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return null;
+    start = Math.max(size - suffix, 0);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === '' ? size - 1 : Number(match[2]);
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start > end ||
+      start >= size
+    ) {
+      return null;
+    }
+    end = Math.min(end, size - 1);
+  }
+
+  if (size === 0 || start > end) return null;
+  return { start, end };
 }
 
 async function inspectUpload(req) {

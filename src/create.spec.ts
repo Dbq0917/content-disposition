@@ -84,10 +84,10 @@ describe('create(filename)', function () {
       assert.strictEqual(create('plans.pdf'), 'attachment; filename=plans.pdf');
     });
 
-    it('should escape quotes', function () {
+    it('should encode quotes in a safe fallback', function () {
       assert.strictEqual(
         create('the "plans".pdf'),
-        'attachment; filename="the \\"plans\\".pdf"',
+        "attachment; filename=the%20%22plans%22.pdf; filename*=UTF-8''the%20%22plans%22.pdf",
       );
     });
   });
@@ -96,21 +96,21 @@ describe('create(filename)', function () {
     it('should include filename* parameter for ISO-8859-1', function () {
       assert.strictEqual(
         create('«plans».pdf'),
-        'attachment; filename="?plans?.pdf"; filename*=UTF-8\'\'%C2%ABplans%C2%BB.pdf',
+        "attachment; filename=%C2%ABplans%C2%BB.pdf; filename*=UTF-8''%C2%ABplans%C2%BB.pdf",
       );
     });
 
     it('should include filename* parameter for ISO-8859-1 with quotes', function () {
       assert.strictEqual(
         create('the "plans" (1µ).pdf'),
-        'attachment; filename="the \\"plans\\" (1?).pdf"; filename*=UTF-8\'\'the%20%22plans%22%20%281%C2%B5%29.pdf',
+        "attachment; filename=the%20%22plans%22%20%281%C2%B5%29.pdf; filename*=UTF-8''the%20%22plans%22%20%281%C2%B5%29.pdf",
       );
     });
 
     it('should include filename* parameter for latin characters with diacritics', function () {
       assert.strictEqual(
         create('foo-ä.html'),
-        'attachment; filename="foo-?.html"; filename*=UTF-8\'\'foo-%C3%A4.html',
+        "attachment; filename=foo-%C3%A4.html; filename*=UTF-8''foo-%C3%A4.html",
       );
     });
   });
@@ -119,25 +119,25 @@ describe('create(filename)', function () {
     it('should include filename* parameter', function () {
       assert.strictEqual(
         create('планы.pdf'),
-        'attachment; filename="?????.pdf"; filename*=UTF-8\'\'%D0%BF%D0%BB%D0%B0%D0%BD%D1%8B.pdf',
+        "attachment; filename=%D0%BF%D0%BB%D0%B0%D0%BD%D1%8B.pdf; filename*=UTF-8''%D0%BF%D0%BB%D0%B0%D0%BD%D1%8B.pdf",
       );
     });
 
     it('should include filename fallback', function () {
       assert.strictEqual(
         create('£ and € rates.pdf'),
-        'attachment; filename="? and ? rates.pdf"; filename*=UTF-8\'\'%C2%A3%20and%20%E2%82%AC%20rates.pdf',
+        "attachment; filename=%C2%A3%20and%20%E2%82%AC%20rates.pdf; filename*=UTF-8''%C2%A3%20and%20%E2%82%AC%20rates.pdf",
       );
       assert.strictEqual(
         create('€ rates.pdf'),
-        'attachment; filename="? rates.pdf"; filename*=UTF-8\'\'%E2%82%AC%20rates.pdf',
+        "attachment; filename=%E2%82%AC%20rates.pdf; filename*=UTF-8''%E2%82%AC%20rates.pdf",
       );
     });
 
     it('should encode special characters', function () {
       assert.strictEqual(
         create("€'*%().pdf"),
-        "attachment; filename=\"?'*%().pdf\"; filename*=UTF-8''%E2%82%AC%27%2A%25%28%29.pdf",
+        "attachment; filename=%E2%82%AC%27%2A%25%28%29.pdf; filename*=UTF-8''%E2%82%AC%27%2A%25%28%29.pdf",
       );
     });
   });
@@ -146,14 +146,14 @@ describe('create(filename)', function () {
     it('should keep a simple filename', function () {
       assert.strictEqual(
         create('the%20plans.pdf'),
-        "attachment; filename=the%20plans.pdf; filename*=UTF-8''the%2520plans.pdf",
+        "attachment; filename=the%2520plans.pdf; filename*=UTF-8''the%2520plans.pdf",
       );
     });
 
     it('should handle Unicode', function () {
       assert.strictEqual(
         create('€%20£.pdf'),
-        'attachment; filename="?%20?.pdf"; filename*=UTF-8\'\'%E2%82%AC%2520%C2%A3.pdf',
+        "attachment; filename=%E2%82%AC%2520%C2%A3.pdf; filename*=UTF-8''%E2%82%AC%2520%C2%A3.pdf",
       );
     });
   });
@@ -164,7 +164,7 @@ describe('create(filename, options)', function () {
     it('should default to true', function () {
       assert.strictEqual(
         create('€ rates.pdf'),
-        'attachment; filename="? rates.pdf"; filename*=UTF-8\'\'%E2%82%AC%20rates.pdf',
+        "attachment; filename=%E2%82%AC%20rates.pdf; filename*=UTF-8''%E2%82%AC%20rates.pdf",
       );
     });
 
@@ -195,14 +195,14 @@ describe('create(filename, options)', function () {
       it('should generate US-ASCII fallback', function () {
         assert.strictEqual(
           create('£ and € rates.pdf', { fallback: true }),
-          'attachment; filename="? and ? rates.pdf"; filename*=UTF-8\'\'%C2%A3%20and%20%E2%82%AC%20rates.pdf',
+          "attachment; filename=%C2%A3%20and%20%E2%82%AC%20rates.pdf; filename*=UTF-8''%C2%A3%20and%20%E2%82%AC%20rates.pdf",
         );
       });
 
       it('should generate fallback for ISO-8859-1 filename', function () {
         assert.strictEqual(
           create('£ rates.pdf', { fallback: true }),
-          'attachment; filename="? rates.pdf"; filename*=UTF-8\'\'%C2%A3%20rates.pdf',
+          "attachment; filename=%C2%A3%20rates.pdf; filename*=UTF-8''%C2%A3%20rates.pdf",
         );
       });
     });

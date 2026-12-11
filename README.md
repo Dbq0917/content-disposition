@@ -46,9 +46,10 @@ the `'binary'` encoding in Node.js.
 
 If the `filename` option is outside US-ASCII, then the file name is actually
 stored in a supplemental field for clients that support Unicode file names and
-a US-ASCII version of the file name is automatically generated.
+a percent-encoded UTF-8 version of the file name is automatically generated
+for legacy clients.
 
-This specifies the US-ASCII file name to override the automatic generation or
+This specifies the fallback file name to override the automatic generation or
 disables the generation all together, defaults to `true`.
 
 - A string will specify the US-ASCII file name to use in place of automatic
@@ -60,6 +61,20 @@ disables the generation all together, defaults to `true`.
 If the `filename` option is US-ASCII and this option is specified and has a
 different value, then the `filename` option is encoded in the extended field
 and this set as the fallback field, even though they are both US-ASCII.
+
+The generated fallback uses percent-encoded UTF-8 rather than replacing
+characters with `?`. Browsers that decode percent escapes can recover the
+original name, while browsers that only understand the extended field continue
+to use the byte-identical `filename*` value.
+
+##### maxLength
+
+Maximum size of the complete response header line in bytes, including the
+`Content-Disposition: ` name and CRLF, defaults to `1024`. When a name cannot
+fit, the fallback parameter is dropped first and the extended value is
+truncated at a complete UTF-8 character boundary. This keeps headers below
+common reverse proxy limits; names that fit within the limit are emitted
+unchanged.
 
 ##### type
 
